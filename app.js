@@ -69,53 +69,42 @@ const $=id=>document.getElementById(id);let currentProfile=null,currentUser=null
 const pageInfo={home:['Beranda','Ringkasan dan daftar jadwal kegiatan'],rekap: ['Rekap', 'Rekapitulasi kegiatan berdasarkan petugas'],input:['Input Jadwal','Tambahkan jadwal kegiatan baru'],import: ['Import Excel', 'Impor jadwal kegiatan dari file Excel'],program:['Program','Daftar program kegiatan'],staff:['Staff / Petugas','Daftar petugas terdaftar'],places:['Tempat','Daftar tempat kegiatan'],calendar:['Kalender','Kalender kerja dan kebijakan tanggal'],accounts:['Pengelolaan Akun', 'Kelola akun operator dan petugas'],settings:['Pengaturan','Pengaturan akun dan akses pengguna']};
 function esc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;')}
 function msg(t,error=false){$('dashboardMessage').textContent=t||'';$('dashboardMessage').style.color=error?'#b42318':'#087f5b'}
+
 function setPage(page) {
-  const role = String(currentProfile?.role || '').toLowerCase();
+  const role = String(currentProfile?.role || '')
+    .trim()
+    .toLowerCase();
 
-  // Hak akses masing-masing role.
-  const allowedPages = {
-    admin: [
-      'home', 'rekap', 'input', 'import',
-      'program', 'staff', 'places',
-      'calendar', 'accounts', 'settings'
-    ],
+  const isBendahara = role === 'bendahara';
 
-    operator: [
-      'home', 'rekap', 'input', 'import',
-      'program', 'staff', 'places',
-      'calendar', 'settings'
-    ],
-
-    petugas: [
-      'home', 'input', 'settings'
-    ],
-
-    bendahara: [
-      'home'
-    ]
-  };
-
-  const pages = allowedPages[role] || ['home'];
-
-  // Jika halaman tidak diizinkan, kembalikan ke Beranda.
-  if (!pages.includes(page) || !pageInfo[page]) {
+  // Bendahara hanya boleh membuka Beranda.
+  if (isBendahara && page !== 'home') {
     page = 'home';
+    msg('Akun Bendahara hanya memiliki akses melihat daftar jadwal.');
+  }
 
-    if (role === 'bendahara') {
-      msg('Akun Bendahara hanya memiliki akses melihat daftar jadwal.');
-    }
+  if (!pageInfo[page]) {
+    page = 'home';
   }
 
   currentPage = page;
   sessionStorage.setItem('jadwalCurrentPage', page);
   currentPageNumber = 1;
 
+  // Sembunyikan menu selain Beranda khusus Bendahara.
   document.querySelectorAll('.nav-btn[data-page]')
-    .forEach(b => {
-      b.classList.toggle('active', b.dataset.page === page);
-      b.style.display = pages.includes(b.dataset.page)
-        ? ''
-        : 'none';
+    .forEach(button => {
+      if (isBendahara) {
+        button.style.display =
+          button.dataset.page === 'home' ? '' : 'none';
+      } else {
+        button.style.display = '';
+      }
+
+      button.classList.toggle(
+        'active',
+        button.dataset.page === page
+      );
     });
 
   $('pageTitle').textContent = pageInfo[page][0];
@@ -123,7 +112,7 @@ function setPage(page) {
 
   $('sidebar').classList.remove('open');
 
-  if (role !== 'bendahara') {
+  if (!isBendahara) {
     msg('');
   }
 
