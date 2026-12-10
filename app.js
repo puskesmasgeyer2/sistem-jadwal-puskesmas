@@ -945,6 +945,11 @@ async function renderAccounts() {
                     <td><span class="badge ${a.is_active ? '' : 'danger-btn'}">${a.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
                     <td>
                       <div class="row-actions">
+                      <button type="button"
+  class="small-btn"
+  data-edit-account-id="${esc(a.id)}">
+  Edit
+</button>
                         ${a.id === currentUser.id
                           ? '<span class="muted">Akun Anda</span>'
                           : `<button type="button"
