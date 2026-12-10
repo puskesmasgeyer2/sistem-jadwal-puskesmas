@@ -69,20 +69,64 @@ const $=id=>document.getElementById(id);let currentProfile=null,currentUser=null
 const pageInfo={home:['Beranda','Ringkasan dan daftar jadwal kegiatan'],rekap: ['Rekap', 'Rekapitulasi kegiatan berdasarkan petugas'],input:['Input Jadwal','Tambahkan jadwal kegiatan baru'],import: ['Import Excel', 'Impor jadwal kegiatan dari file Excel'],program:['Program','Daftar program kegiatan'],staff:['Staff / Petugas','Daftar petugas terdaftar'],places:['Tempat','Daftar tempat kegiatan'],calendar:['Kalender','Kalender kerja dan kebijakan tanggal'],accounts:['Pengelolaan Akun', 'Kelola akun operator dan petugas'],settings:['Pengaturan','Pengaturan akun dan akses pengguna']};
 function esc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;')}
 function msg(t,error=false){$('dashboardMessage').textContent=t||'';$('dashboardMessage').style.color=error?'#b42318':'#087f5b'}
-function setPage(page){
-  if(!pageInfo[page]) page='home';
+function setPage(page) {
+  const role = String(currentProfile?.role || '').toLowerCase();
 
-  currentPage=page;
-  sessionStorage.setItem('jadwalCurrentPage',page);
-  currentPageNumber=1;
+  // Hak akses masing-masing role.
+  const allowedPages = {
+    admin: [
+      'home', 'rekap', 'input', 'import',
+      'program', 'staff', 'places',
+      'calendar', 'accounts', 'settings'
+    ],
+
+    operator: [
+      'home', 'rekap', 'input', 'import',
+      'program', 'staff', 'places',
+      'calendar', 'settings'
+    ],
+
+    petugas: [
+      'home', 'input', 'settings'
+    ],
+
+    bendahara: [
+      'home'
+    ]
+  };
+
+  const pages = allowedPages[role] || ['home'];
+
+  // Jika halaman tidak diizinkan, kembalikan ke Beranda.
+  if (!pages.includes(page) || !pageInfo[page]) {
+    page = 'home';
+
+    if (role === 'bendahara') {
+      msg('Akun Bendahara hanya memiliki akses melihat daftar jadwal.');
+    }
+  }
+
+  currentPage = page;
+  sessionStorage.setItem('jadwalCurrentPage', page);
+  currentPageNumber = 1;
 
   document.querySelectorAll('.nav-btn[data-page]')
-    .forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+    .forEach(b => {
+      b.classList.toggle('active', b.dataset.page === page);
+      b.style.display = pages.includes(b.dataset.page)
+        ? ''
+        : 'none';
+    });
 
-  $('pageTitle').textContent=pageInfo[page][0];
-  $('pageSubtitle').textContent=pageInfo[page][1];
+  $('pageTitle').textContent = pageInfo[page][0];
+  $('pageSubtitle').textContent = pageInfo[page][1];
+
   $('sidebar').classList.remove('open');
-  msg('');
+
+  if (role !== 'bendahara') {
+    msg('');
+  }
+
   renderPage(page);
 }
 
@@ -327,7 +371,11 @@ async function getScheduleData() {
   }));
 }
 
-async function renderHome(){const c=$('dashboardContent');c.innerHTML='<div class="loading">Memuat jadwal...</div>';try{await loadMasters();allSchedules=await getScheduleData();const now=new Date();const month=String(now.getMonth()+1).padStart(2,'0');const prefix=now.getFullYear()+'-'+month;const thisMonth=allSchedules.filter(x=>x.activity_date.startsWith(prefix)).length;const staffCount=masterCache.staff.length;const programCount=masterCache.programs.length;c.innerHTML=`<div class="welcome-row"><div><h3>Selamat datang, ${esc(currentProfile?.full_name||'Pengguna')} 👋</h3><p>Kelola jadwal kegiatan Puskesmas dalam satu tempat.</p></div><button type="button" id="quickAdd">＋ Input Jadwal</button></div><div class="stats"><div class="stat"><div><div class="stat-top">Total jadwal valid</div><strong>${allSchedules.length}</strong></div><span class="stat-icon">▤</span></div><div class="stat"><div><div class="stat-top">Jadwal bulan ini</div><strong>${thisMonth}</strong></div><span class="stat-icon">▦</span></div><div class="stat"><div><div class="stat-top">Petugas aktif</div><strong>${staffCount}</strong></div><span class="stat-icon">♙</span></div></div><section class="panel"><div class="panel-head">
+async function renderHome(){const c=$('dashboardContent');c.innerHTML='<div class="loading">Memuat jadwal...</div>';try{await loadMasters();allSchedules=await getScheduleData();const now=new Date();const month=String(now.getMonth()+1).padStart(2,'0');const prefix=now.getFullYear()+'-'+month;const thisMonth=allSchedules.filter(x=>x.activity_date.startsWith(prefix)).length;const staffCount=masterCache.staff.length;const programCount=masterCache.programs.length;c.innerHTML=`<div class="welcome-row"><div><h3>Selamat datang, ${esc(currentProfile?.full_name||'Pengguna')} 👋</h3><p>Kelola jadwal kegiatan Puskesmas dalam satu tempat.</p></div>${currentProfile?.role === 'bendahara' ? '' : `
+  <button type="button" id="quickAdd">
+    ＋ Input Jadwal
+  </button>
+`}</div><div class="stats"><div class="stat"><div><div class="stat-top">Total jadwal valid</div><strong>${allSchedules.length}</strong></div><span class="stat-icon">▤</span></div><div class="stat"><div><div class="stat-top">Jadwal bulan ini</div><strong>${thisMonth}</strong></div><span class="stat-icon">▦</span></div><div class="stat"><div><div class="stat-top">Petugas aktif</div><strong>${staffCount}</strong></div><span class="stat-icon">♙</span></div></div><section class="panel"><div class="panel-head">
   <h3>Daftar Jadwal Kegiatan</h3>
   <div class="row-actions" style="align-items:center">
     <span class="badge">${programCount} program aktif</span>
@@ -336,7 +384,11 @@ async function renderHome(){const c=$('dashboardContent');c.innerHTML='<div clas
       <span>⇩</span> Export Excel
     </button>
   </div>
-</div>${monthYearFilters()}<div id="homeTable"></div><div class="pagination" id="homePagination"></div></section><div class="page-foot">Sistem Jadwal UPTD Puskesmas Geyer 2</div>`;$('quickAdd').addEventListener('click',()=>setPage('input'));$('exportHomeExcel').addEventListener(
+</div>${monthYearFilters()}<div id="homeTable"></div><div class="pagination" id="homePagination"></div></section><div class="page-foot">Sistem Jadwal UPTD Puskesmas Geyer 2</div>`;const quickAddButton = $('quickAdd');
+
+if (quickAddButton) {
+  quickAddButton.addEventListener('click', () => setPage('input'));
+}$('exportHomeExcel').addEventListener(
   'click',
   exportFilteredSchedules
 );$('applyFilters').addEventListener('click',()=>{currentPageNumber=1;drawHomeTable()});['filterMonth','filterYear'].forEach(id=>$(id).addEventListener('change',()=>{currentPageNumber=1;drawHomeTable()}));$('filterSearch').addEventListener('input',()=>{currentPageNumber=1;drawHomeTable()});drawHomeTable()}catch(e){c.innerHTML=`<div class="panel"><h3>Jadwal belum dapat dimuat</h3><p class="muted">Periksa izin baca tabel schedules dan tabel data master di Supabase.</p><div class="notice warn">Detail: ${esc(e.message||'Kesalahan tidak diketahui')}</div><button id="retryHome">Coba lagi</button></div>`;$('retryHome').addEventListener('click',renderHome)}}
@@ -1134,9 +1186,10 @@ function showResetPasswordForm(account, editor, message) {
               <div>
                 <label for="accountRole">Role *</label>
                 <select id="accountRole" required>
-                  <option value="operator">Operator</option>
-                  <option value="petugas">Petugas</option>
-                </select>
+  <option value="operator">Operator</option>
+  <option value="petugas">Petugas</option>
+  <option value="bendahara">Bendahara</option>
+</select>
               </div>
               <div id="staffSelectWrap" style="display:none">
                 <label for="accountStaff">Hubungkan ke petugas *</label>
@@ -1918,5 +1971,30 @@ async function renderRekap() {
   }
 }
 
-function renderPage(page){if(page==='home')return renderHome();if (page === 'rekap') return renderRekap();if(page==='input')return renderInput();if (page === 'import') return renderImport();if(page==='program')return renderMaster('programs');if(page==='staff')return renderMaster('staff');if(page==='places')return renderMaster('places');if(page==='calendar')return renderCalendar();if (page === 'accounts') return renderAccounts();if(page==='settings')return renderSettings()}
+function renderPage(page) {
+  const role = String(currentProfile?.role || '')
+    .trim()
+    .toLowerCase();
+
+  // Pengamanan tambahan untuk akun Bendahara.
+  // Bendahara hanya dapat membuka daftar jadwal.
+  if (role === 'bendahara' && page !== 'home') {
+    page = 'home';
+    currentPage = 'home';
+    sessionStorage.setItem('jadwalCurrentPage', 'home');
+  }
+
+  if (page === 'home') return renderHome();
+  if (page === 'rekap') return renderRekap();
+  if (page === 'input') return renderInput();
+  if (page === 'import') return renderImport();
+  if (page === 'program') return renderMaster('programs');
+  if (page === 'staff') return renderMaster('staff');
+  if (page === 'places') return renderMaster('places');
+  if (page === 'calendar') return renderCalendar();
+  if (page === 'accounts') return renderAccounts();
+  if (page === 'settings') return renderSettings();
+
+  return renderHome();
+}
 client.auth.onAuthStateChange((_event,session)=>{showSession(session)});client.auth.getSession().then(({data,error})=>{if(error){$('message').textContent='Sesi tidak dapat diperiksa. Muat ulang halaman.';return}showSession(data.session)});
