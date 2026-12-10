@@ -1107,25 +1107,33 @@ async function renderAccounts() {
                     <td><span class="badge ${a.is_active ? '' : 'danger-btn'}">${a.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
                     <td>
                       <div class="row-actions">
-                          ${a.id === currentUser.id
-                          ? '<span class="muted">Akun Anda</span>'
-                            <button type="button"
-  class="small-btn"
-  data-edit-account-id="${esc(a.id)}">
-  Edit
-</button>
-                          : `<button type="button"
-                              class="small-btn ${a.is_active ? 'danger-btn' : ''}"
-                              data-account-id="${esc(a.id)}"
-                              data-active="${a.is_active ? 'true' : 'false'}">
-                              ${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                            </button>`
-                        }
-                        ${['operator', 'petugas', 'bendahara'].includes(a.role)
-  ? `<button type="button" class="small-btn"
-      data-reset-account-id="${esc(a.id)}">Reset Password</button>`
-  : ''}
-                      </div>
+  ${a.id === currentUser.id
+    ? '<span class="muted">Akun Anda</span>'
+    : `
+      <button type="button"
+        class="small-btn"
+        data-edit-account-id="${esc(a.id)}">
+        Edit
+      </button>
+
+      <button type="button"
+        class="small-btn ${a.is_active ? 'danger-btn' : ''}"
+        data-account-id="${esc(a.id)}"
+        data-active="${a.is_active ? 'true' : 'false'}">
+        ${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+      </button>
+    `
+  }
+
+  ${['operator', 'petugas', 'bendahara'].includes(a.role)
+    ? `<button type="button"
+        class="small-btn"
+        data-reset-account-id="${esc(a.id)}">
+        Reset Password
+      </button>`
+    : ''
+  }
+</div>
                     </td>
                   </tr>
                 `).join('')}
