@@ -910,6 +910,168 @@ async function renderAccounts() {
     const message = $('accountMessage');
     const table = $('accountTable');
 
+    function showEditAccountForm(account, editor, message) {
+  editor.innerHTML = `
+    <section class="master-editor">
+      <h3>Edit Akun</h3>
+
+      <form id="editAccountForm">
+        <div class="form-grid">
+
+          <div>
+            <label for="editAccountName">Nama lengkap *</label>
+            <input id="editAccountName"
+              value="${esc(account.full_name || '')}"
+              maxlength="160" required>
+          </div>
+
+          <div>
+            <label for="editAccountEmail">Email login *</label>
+            <input id="editAccountEmail"
+              type="email"
+              value="${esc(account.email || '')}"
+              required>
+          </div>
+
+          <div>
+            <label for="editAccountRole">Role *</label>
+            <select id="editAccountRole" required>
+              <option value="operator"
+                ${account.role === 'operator' ? 'selected' : ''}>
+                Operator
+              </option>
+              <option value="petugas"
+                ${account.role === 'petugas' ? 'selected' : ''}>
+                Petugas
+              </option>
+              <option value="bendahara"
+                ${account.role === 'bendahara' ? 'selected' : ''}>
+                Bendahara
+              </option>
+            </select>
+          </div>
+
+          <div id="editStaffSelectWrap">
+            <label for="editAccountStaff">Hubungkan ke petugas *</label>
+            <select id="editAccountStaff">
+              <option value="">Pilih petugas</option>
+              ${masterCache.staff.map(s => `
+                <option value="${esc(s.id)}"
+                  ${s.id === account.staff_id ? 'selected' : ''}>
+                  ${esc(s.full_name)}
+                  ${s.employee_code
+                    ? ' — ' + esc(s.employee_code) : ''}
+                </option>
+              `).join('')}
+            </select>
+          </div>
+
+        </div>
+
+        <div class="notice">
+          Password akun tidak berubah melalui formulir ini.
+          Gunakan fitur Reset Password jika diperlukan.
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="secondary"
+            id="cancelEditAccount">Batal</button>
+
+          <button type="submit" id="saveEditAccount">
+            Simpan Perubahan
+          </button>
+        </div>
+      </form>
+    </section>
+  `;
+
+  const role = $('editAccountRole');
+  const staffWrap = $('editStaffSelectWrap');
+  const staffSelect = $('editAccountStaff');
+
+  function updateEditStaffField() {
+    const isPetugas = role.value === 'petugas';
+    staffWrap.style.display = isPetugas ? '' : 'none';
+    staffSelect.required = isPetugas;
+
+    if (!isPetugas) {
+      staffSelect.value = '';
+    }
+  }
+
+  role.addEventListener('change', updateEditStaffField);
+  updateEditStaffField();
+
+  $('cancelEditAccount').addEventListener('click', () => {
+    editor.innerHTML = '';
+  });
+
+  $('editAccountForm').addEventListener('submit', async e => {
+    e.preventDefault();
+
+    const button = $('saveEditAccount');
+    const newRole = role.value;
+    const staffId = staffSelect.value;
+
+    if (newRole === 'petugas' && !staffId) {
+      message.style.color = '#b42318';
+      message.textContent =
+        'Silakan pilih data petugas untuk akun dengan role Petugas.';
+      return;
+    }
+
+    if (!confirm(
+      `Simpan perubahan akun ${account.full_name}?`
+    )) return;
+
+    button.disabled = true;
+    button.textContent = 'Menyimpan...';
+    message.textContent = '';
+
+    try {
+      const response = await client.functions.invoke(
+        'admin-manage-user',
+        {
+          body: {
+            action: 'update',
+            user_id: account.id,
+            full_name: $('editAccountName').value.trim(),
+            email: $('editAccountEmail').value.trim(),
+            role: newRole,
+            staff_id: newRole === 'petugas' ? staffId : null
+          }
+        }
+      );
+
+      if (response.error) {
+        throw new Error(
+          response.data?.error || response.error.message
+        );
+      }
+
+      if (!response.data?.success) {
+        throw new Error(
+          response.data?.error || 'Perubahan akun gagal disimpan.'
+        );
+      }
+
+      message.style.color = '#087f5b';
+      message.textContent = 'Perubahan akun berhasil disimpan.';
+
+      await renderAccounts();
+      msg('Data akun berhasil diperbarui.');
+
+    } catch (err) {
+      message.style.color = '#b42318';
+      message.textContent =
+        'Gagal mengubah akun: ' +
+        (err.message || 'Kesalahan tidak diketahui');
+
+      button.disabled = false;
+      button.textContent = 'Simpan Perubahan';
+    }
+  });
+}
     function drawAccounts() {
       const q = $('accountSearch').value.trim().toLowerCase();
 
@@ -972,7 +1134,18 @@ async function renderAccounts() {
           </div>`
         : '<div class="empty">Tidak ada akun yang cocok.</div>';
 
-      table.querySelectorAll('[data-account-id]').forEach(btn => {
+    table.querySelectorAll('[data-edit-account-id]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const account = accounts.find(
+      a => a.id === btn.dataset.editAccountId
+    );
+
+    if (account) {
+      showEditAccountForm(account, editor, message);
+    }
+  });
+});  
+    table.querySelectorAll('[data-account-id]').forEach(btn => {
         btn.addEventListener('click', async () => {
           const id = btn.dataset.accountId;
           const nextActive = btn.dataset.active !== 'true';
