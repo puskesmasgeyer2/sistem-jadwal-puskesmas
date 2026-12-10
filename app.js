@@ -954,10 +954,10 @@ async function renderAccounts() {
                               ${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                             </button>`
                         }
-                        ${['operator', 'petugas'].includes(a.role)
-                          ? `<button type="button" class="small-btn"
-                              data-reset-account-id="${esc(a.id)}">Reset Password</button>`
-                          : ''}
+                        ${['operator', 'petugas', 'bendahara'].includes(a.role)
+  ? `<button type="button" class="small-btn"
+      data-reset-account-id="${esc(a.id)}">Reset Password</button>`
+  : ''}
                       </div>
                     </td>
                   </tr>
